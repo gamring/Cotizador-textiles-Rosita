@@ -477,14 +477,18 @@
         </div>
 
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-          <h3 class="text-base font-extrabold text-slate-900 mb-3">🔐 Cambiar Contraseña de Perfil (Administrador u Operador)</h3>
-          <div class="grid grid-cols-1 sm:grid-cols-5 gap-3 items-end">
+          <h3 class="text-base font-extrabold text-slate-900 mb-3">🔐 Cambiar Contraseña y Nombre de Operador</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-6 gap-3 items-end">
             <div>
               <label class="block text-xs font-bold text-slate-700 mb-1">Perfil Objetivo</label>
               <select id="adminTargetRole" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white font-bold">
                 <option value="operator">Operador (OT)</option>
                 <option value="admin">Administrador</option>
               </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Nombre Operador (OT)</label>
+              <input id="adminOperatorName" type="text" placeholder="Ej. Juan Pérez" onchange="settings.operatorName=this.value.trim(); saveLocalSettings();" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white" />
             </div>
             <div><label class="block text-xs font-bold text-slate-700 mb-1">Clave Admin Actual</label><input id="adminCurrentPass" type="password" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
             <div><label class="block text-xs font-bold text-slate-700 mb-1">Nueva Clave</label><input id="adminNewPass" type="password" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
@@ -596,12 +600,12 @@
 
   <script>
     const WHATSAPP_TALLER = '56989510679';
-    const STORAGE_KEY_SETTINGS = 'textiles_rosita_settings_v13';
+    const STORAGE_KEY_SETTINGS = 'textiles_rosita_settings_v14';
     const STORAGE_KEY_ORDERS   = 'textiles_rosita_orders_v8';
     const STORAGE_KEY_SEQ      = 'textiles_rosita_seq_v8';
     const STORAGE_KEY_SCRIPT   = 'textiles_rosita_apps_script_url_v8';
     const API_TIMEOUT_MS       = 15000;
-    const DEFAULT_SCRIPT_URL   = 'https://script.google.com/macros/s/AKfycby1Vd4UUtXuPePxmY0qUzkxmkYQ826il_TO4HrnUPfNcSYmV4-tx2AoB4KlUz0IyTU87A/exec'
+    const DEFAULT_SCRIPT_URL   = 'https://script.google.com/macros/s/AKfycby1Vd4UUtXuPePxmY0qUzkxmkYQ826il_TO4HrnUPfNcSYmV4-tx2AoB4KlUz0IyTU87A/exec';
 
     const ALL_SIZES_ORDER = ['3', '4', '6', '8', '10', '12', '14', '16', 'S', 'M', 'L', 'XL', 'XXL'];
     const ALL_MATRIX_COLS = [...ALL_SIZES_ORDER, 'S/T'];
@@ -673,6 +677,7 @@
     let isBankAccountsVisible = false;
     let banksLoadedForSession = false;
     let sessionRole = 'client'; // 'client' | 'operator' | 'admin'
+    let sessionOperatorName = settings.operatorName || 'Operador Taller';
     let activeSessionHash = '';
     let inactivityTimer = null;
     let cloudOrdersCache = [];
@@ -732,19 +737,21 @@
             catalog: sanitizeCatalogList(parsed.catalog),
             extras: sanitizeExtrasList(parsed.extras),
             banks: [],
+            operatorName: String(parsed.operatorName || 'Operador Taller').trim(),
             schools: Array.isArray(parsed.schools) && parsed.schools.length ? parsed.schools : [...DEFAULT_SCHOOLS],
             deliveryWindows: Array.isArray(parsed.deliveryWindows) && parsed.deliveryWindows.length ? parsed.deliveryWindows : [...DEFAULT_DELIVERY_WINDOWS],
             sectionTitles: (parsed.sectionTitles && typeof parsed.sectionTitles === 'object') ? { ...DEFAULT_SECTION_TITLES, ...parsed.sectionTitles } : { ...DEFAULT_SECTION_TITLES }
           };
         }
       } catch (e) {}
-      return { catalog: JSON.parse(JSON.stringify(DEFAULT_CATALOG)), extras: JSON.parse(JSON.stringify(DEFAULT_EXTRAS)), banks: [], schools: [...DEFAULT_SCHOOLS], deliveryWindows: [...DEFAULT_DELIVERY_WINDOWS], sectionTitles: { ...DEFAULT_SECTION_TITLES } };
+      return { catalog: JSON.parse(JSON.stringify(DEFAULT_CATALOG)), extras: JSON.parse(JSON.stringify(DEFAULT_EXTRAS)), banks: [], operatorName: 'Operador Taller', schools: [...DEFAULT_SCHOOLS], deliveryWindows: [...DEFAULT_DELIVERY_WINDOWS], sectionTitles: { ...DEFAULT_SECTION_TITLES } };
     }
 
     function saveLocalSettings() {
       localStorage.setItem(STORAGE_KEY_SETTINGS, JSON.stringify({
         catalog: settings.catalog, extras: settings.extras, schools: settings.schools,
-        deliveryWindows: settings.deliveryWindows, sectionTitles: settings.sectionTitles
+        deliveryWindows: settings.deliveryWindows, sectionTitles: settings.sectionTitles,
+        operatorName: settings.operatorName || 'Operador Taller'
       }));
     }
 
@@ -761,6 +768,10 @@
             if (Array.isArray(data.settings.schools) && data.settings.schools.length) settings.schools = data.settings.schools;
             if (Array.isArray(data.settings.deliveryWindows) && data.settings.deliveryWindows.length) settings.deliveryWindows = data.settings.deliveryWindows;
             if (data.settings.sectionTitles && typeof data.settings.sectionTitles === 'object') settings.sectionTitles = { ...DEFAULT_SECTION_TITLES, ...data.settings.sectionTitles };
+            if (typeof data.settings.operatorName === 'string' && data.settings.operatorName.trim()) {
+              settings.operatorName = data.settings.operatorName.trim();
+              sessionOperatorName = settings.operatorName;
+            }
             saveLocalSettings();
             refreshAllViews();
           }
@@ -1147,13 +1158,16 @@
         }
         sessionRole = data.role;
         activeSessionHash = hash;
+        sessionOperatorName = (data.operatorName || settings.operatorName || 'Operador Taller').trim();
+        settings.operatorName = sessionOperatorName;
+        saveLocalSettings();
         closeAdminModal();
         if (sessionRole === 'admin') await fetchProtectedBanksFromCloud().catch(() => {});
         updateRoleUIState();
         openStaffWorkspace('ot');
         resetAdminInactivityTimer();
         await loadCloudOrdersForOT(false);
-        showToast(sessionRole === 'admin' ? '🔓 Sesión Administrador activa.' : '📋 Sesión Operador (OT) activa.');
+        showToast(sessionRole === 'admin' ? '🔓 Sesión Administrador activa.' : `📋 Sesión Operador (${sessionOperatorName}) activa.`);
       } catch (e) {
         byId('adminLoginError').textContent = e.message;
         byId('adminLoginError').classList.remove('hidden');
@@ -1193,7 +1207,7 @@
         tabAdmin.classList.add('hidden');
         subTabCfg.classList.add('hidden');
         timer.classList.remove('hidden');
-        byId('roleBadgeText').textContent = 'Perfil: Operador OT';
+        byId('roleBadgeText').textContent = `Perfil: Operador OT (${sessionOperatorName || 'Operador'})`;
       } else {
         btn.className = 'px-3.5 py-2 rounded-xl text-xs font-bold border transition flex items-center gap-1.5 bg-red-600 text-white hover:bg-red-700 border-red-600';
         byId('adminBtnIcon').textContent = '🔓';
@@ -1348,18 +1362,25 @@
     async function changeAdminPasswordCloud() {
       if (sessionRole !== 'admin') return showToast('⛔ Solo Administrador.');
       const targetRole = byId('adminTargetRole').value;
+      const opName = (byId('adminOperatorName')?.value || settings.operatorName || '').trim();
       const curr = byId('adminCurrentPass').value, next = byId('adminNewPass').value, conf = byId('adminConfirmPass').value;
       if (!curr || next.length < 4 || next !== conf) return showToast('⚠️ Revisa las contraseñas.');
       const currentHash = await sha256Hex(curr), newHash = await sha256Hex(next);
-      const data = await apiPost({ action: 'change_password', currentHash, newHash, targetRole });
+      const data = await apiPost({ action: 'change_password', currentHash, newHash, targetRole, operatorName: opName });
       if (!data.ok) return showToast('❌ ' + data.error);
       if (targetRole === 'admin') activeSessionHash = newHash;
+      if (targetRole === 'operator' && opName) {
+        settings.operatorName = opName;
+        sessionOperatorName = opName;
+        saveLocalSettings();
+      }
       byId('adminCurrentPass').value = byId('adminNewPass').value = byId('adminConfirmPass').value = '';
-      showToast(`✅ Clave de ${targetRole} actualizada en la nube.`);
+      showToast(`✅ Clave${targetRole === 'operator' ? ' y nombre' : ''} de ${targetRole} actualizada en la nube.`);
     }
 
     async function pushSettingsToCloud() {
       if (sessionRole !== 'admin') return showToast('⛔ Solo Administrador.');
+      settings.operatorName = (byId('adminOperatorName')?.value || settings.operatorName || '').trim();
       saveLocalSettings(); refreshAllViews();
       const data = await apiPost({ action: 'save_global_settings', passwordHash: activeSessionHash, settings });
       if (!data.ok) return showToast('❌ ' + data.error);
@@ -1369,6 +1390,7 @@
 
     function renderAdminSectionsEditor() {
       const t = settings.sectionTitles || DEFAULT_SECTION_TITLES;
+      if (byId('adminOperatorName')) byId('adminOperatorName').value = settings.operatorName || '';
       byId('editTitleSec1').value = t.sec1; byId('editSeasonTag').value = t.seasonTag; byId('editTitleSec2').value = t.sec2; byId('editTitleSec3').value = t.sec3; byId('editTitleSec4').value = t.sec4;
       byId('adminSchoolsList').innerHTML = settings.schools.map((s, idx) => `<div class="flex items-center gap-2 p-2 rounded-xl border bg-slate-50"><input type="text" value="${escapeHtml(s)}" onchange="settings.schools[${idx}]=this.value.trim(); saveLocalSettings(); renderDynamicSections();" class="flex-1 rounded border px-2 py-1 text-xs bg-white" /><button type="button" onclick="settings.schools.splice(${idx},1); saveLocalSettings(); refreshAllViews();" class="text-red-600 font-bold text-xs px-1.5">✕</button></div>`).join('');
       byId('adminDeliveryList').innerHTML = settings.deliveryWindows.map((w, idx) => `<div class="flex items-center gap-2 p-2 rounded-xl border bg-slate-50"><input type="text" value="${escapeHtml(w)}" onchange="settings.deliveryWindows[${idx}]=this.value.trim(); saveLocalSettings(); renderDynamicSections();" class="flex-1 rounded border px-2 py-1 text-xs bg-white" /><button type="button" onclick="settings.deliveryWindows.splice(${idx},1); saveLocalSettings(); refreshAllViews();" class="text-red-600 font-bold text-xs px-1.5">✕</button></div>`).join('');
