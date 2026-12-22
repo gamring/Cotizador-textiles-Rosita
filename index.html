@@ -28,7 +28,8 @@
       body.printing-ot #viewRegistro,
       body.printing-ot .admin-non-ot,
       body.printing-ot #toastBox,
-      body.printing-ot #adminLoginModal { display: none !important; }
+      body.printing-ot #adminLoginModal,
+      body.printing-ot #forceChangePassModal { display: none !important; }
 
       body.printing-ot main { max-width: 100% !important; width: 100% !important; padding: 0 !important; margin: 0 !important; }
       body.printing-ot #viewAdmin,
@@ -81,7 +82,7 @@
       </div>
     </div>
 
-    <!-- NAVEGACIÓN PRINCIPAL (OCULTA OPERADOR/ADMIN AL CLIENTE) -->
+    <!-- NAVEGACIÓN PRINCIPAL -->
     <div class="max-w-7xl mx-auto px-4 sm:px-6 border-t border-slate-100 flex items-center justify-between overflow-x-auto no-print">
       <div class="flex gap-1 py-1.5">
         <button id="tabBtnCotizador" type="button" onclick="switchMainTab('cotizador')" class="px-4 py-1.5 rounded-lg text-xs font-bold bg-amber-600 text-white shadow-sm">
@@ -338,7 +339,7 @@
       <div class="admin-non-ot bg-white rounded-2xl border border-slate-200 p-2 flex flex-wrap items-center justify-between gap-2 shadow-sm">
         <div class="flex flex-wrap gap-1.5">
           <button id="adminSubTabOT" type="button" onclick="switchAdminSubTab('ot')" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-amber-600 text-white shadow-sm">📋 Orden de Trabajo Textil (Corte y Confección)</button>
-          <button id="adminSubTabConfig" type="button" onclick="switchAdminSubTab('config')" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100">⚙️ Configuración de Catálogo, Secciones y Clave</button>
+          <button id="adminSubTabConfig" type="button" onclick="switchAdminSubTab('config')" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100">⚙️ Configuración de Catálogo, Operadores y Claves</button>
         </div>
         <button type="button" onclick="loadCloudOrdersForOT(true)" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">🔄 Actualizar Pedidos desde Google Sheets</button>
       </div>
@@ -450,6 +451,17 @@
             </div>
           </div>
         </div>
+
+        <!-- CAMBIO DE CONTRASEÑA PARA OPERADOR EN SESIÓN -->
+        <div id="operatorSelfPassCard" class="hidden admin-non-ot bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-3">
+          <h3 class="text-base font-extrabold text-slate-900">🔑 Cambiar Mi Contraseña de Operador</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+            <input id="opSelfCurrentPass" type="password" placeholder="Clave actual" class="rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            <input id="opSelfNewPass" type="password" placeholder="Nueva clave (mín. 4)" class="rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            <input id="opSelfConfirmPass" type="password" placeholder="Confirmar nueva clave" class="rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            <button type="button" onclick="changeOwnPasswordCloud('opSelf')" class="rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold py-2.5">Actualizar Mi Clave</button>
+          </div>
+        </div>
       </div>
 
       <!-- SUBVISTA CONFIGURACIÓN (SOLO ADMIN) -->
@@ -476,24 +488,45 @@
           </div>
         </div>
 
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-          <h3 class="text-base font-extrabold text-slate-900 mb-3">🔐 Cambiar Contraseña y Nombre de Operador</h3>
-          <div class="grid grid-cols-1 sm:grid-cols-6 gap-3 items-end">
+        <!-- GESTIÓN DE OPERADORES (ALTA + RESET POR ADMIN) -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">Perfil Objetivo</label>
-              <select id="adminTargetRole" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white font-bold">
-                <option value="operator">Operador (OT)</option>
-                <option value="admin">Administrador</option>
-              </select>
+              <h3 class="text-base font-extrabold text-slate-900">👥 Gestión de Operadores (Alta y Reset por Admin)</h3>
+              <p class="text-xs text-slate-500">Cada operador recibe una clave inicial y debe cambiarla al entrar. El Administrador puede resetearla cuando sea necesario.</p>
             </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">Nombre Operador (OT)</label>
-              <input id="adminOperatorName" type="text" placeholder="Ej. Juan Pérez" onchange="settings.operatorName=this.value.trim(); saveLocalSettings();" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white" />
-            </div>
-            <div><label class="block text-xs font-bold text-slate-700 mb-1">Clave Admin Actual</label><input id="adminCurrentPass" type="password" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
-            <div><label class="block text-xs font-bold text-slate-700 mb-1">Nueva Clave</label><input id="adminNewPass" type="password" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
-            <div><label class="block text-xs font-bold text-slate-700 mb-1">Confirmar Clave</label><input id="adminConfirmPass" type="password" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
-            <div><button type="button" onclick="changeAdminPasswordCloud()" class="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold">Actualizar Clave</button></div>
+            <button type="button" onclick="loadOperatorsCloud(true)" class="px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-extrabold">🔄 Actualizar Lista</button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
+            <input id="newOpUsername" type="text" placeholder="Usuario (ej. jperez)" class="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white" />
+            <input id="newOpName" type="text" placeholder="Nombre (ej. Juan Pérez)" class="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white" />
+            <input id="newOpInitialPass" type="password" placeholder="Contraseña inicial" class="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white" />
+            <button type="button" onclick="adminCreateOperatorCloud()" class="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold py-2">+ Agregar Operador</button>
+          </div>
+
+          <div class="overflow-x-auto border border-slate-200 rounded-xl">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-slate-50 text-slate-600 font-extrabold uppercase border-b border-slate-200">
+                  <th class="p-3">Usuario</th><th class="p-3">Nombre</th><th class="p-3">Estado Clave</th><th class="p-3 text-right">Reset Admin</th>
+                </tr>
+              </thead>
+              <tbody id="operatorsTableBody" class="divide-y divide-slate-100">
+                <tr><td colspan="4" class="p-4 text-center text-slate-400">Sin operadores cargados.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- CAMBIO DE CONTRASEÑA ADMIN -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-3">
+          <h3 class="text-base font-extrabold text-slate-900">🔑 Cambiar Contraseña de Administrador</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+            <input id="adminSelfCurrentPass" type="password" placeholder="Clave Admin actual" class="rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            <input id="adminSelfNewPass" type="password" placeholder="Nueva clave Admin" class="rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            <input id="adminSelfConfirmPass" type="password" placeholder="Confirmar nueva clave" class="rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            <button type="button" onclick="changeOwnPasswordCloud('adminSelf')" class="rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold py-2.5">Actualizar Clave Admin</button>
           </div>
         </div>
 
@@ -614,7 +647,7 @@
         <h3 class="text-base font-extrabold text-slate-900">🔐 Acceso Staff (Operador / Admin)</h3>
         <button type="button" onclick="closeAdminModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold">&times;</button>
       </div>
-      <p class="text-xs text-slate-500">Selecciona tu perfil y, si eres operador, indica tu nombre para la bitácora.</p>
+      <p class="text-xs text-slate-500">Selecciona tu perfil e ingresa tu usuario (si eres operador) y contraseña.</p>
 
       <div class="space-y-3">
         <div>
@@ -626,11 +659,11 @@
         </div>
 
         <div id="operatorNameLoginBox" class="space-y-2">
-          <label class="block text-xs font-bold text-slate-700 mb-1">Operador</label>
-          <select id="operatorPresetSelect" onchange="onOperatorPresetChange()" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm bg-white focus:ring-2 focus:ring-amber-500 outline-none">
-            <option value="">Seleccionar operador...</option>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Usuario de Operador</label>
+          <input id="operatorUsernameInput" type="text" placeholder="Ej. jperez (dejar vacío solo si usas clave taller)" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:ring-2 focus:ring-amber-500 outline-none" />
+          <select id="operatorPresetSelect" onchange="onOperatorPresetChange()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white focus:ring-2 focus:ring-amber-500 outline-none">
+            <option value="">Operadores recientes en este equipo...</option>
           </select>
-          <input id="operatorCustomNameInput" type="text" placeholder="O escribe tu nombre (ej. Juan Pérez)" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:ring-2 focus:ring-amber-500 outline-none" />
         </div>
 
         <div>
@@ -646,6 +679,23 @@
     </div>
   </div>
 
+  <!-- MODAL CAMBIO OBLIGATORIO DE CONTRASEÑA -->
+  <div id="forceChangePassModal" class="hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-amber-300 space-y-4">
+      <h3 class="text-base font-extrabold text-amber-950">⚠️ Cambio de Contraseña Obligatorio</h3>
+      <p class="text-xs text-slate-600">Tu cuenta tiene una contraseña inicial o reseteada. Debes definir una nueva contraseña para continuar.</p>
+      <div class="space-y-2.5">
+        <input id="forceNewPass" type="password" placeholder="Nueva contraseña (mín. 4)" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm" />
+        <input id="forceConfirmPass" type="password" placeholder="Confirmar nueva contraseña" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm" />
+        <p id="forcePassError" class="hidden text-xs font-bold text-red-600"></p>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="logoutStaff(false); byId('forceChangePassModal').classList.add('hidden');" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100">Salir</button>
+        <button type="button" onclick="submitForcedPasswordChange()" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-amber-600 hover:bg-amber-700 text-white">Guardar y Continuar</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toastBox" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl text-xs font-bold"></div>
 
   <script>
@@ -654,6 +704,7 @@
     const STORAGE_KEY_ORDERS   = 'textiles_rosita_orders_v8';
     const STORAGE_KEY_SEQ      = 'textiles_rosita_seq_v8';
     const STORAGE_KEY_SCRIPT   = 'textiles_rosita_apps_script_url_v8';
+    const STORAGE_KEY_KNOWN_OPS = 'textiles_rosita_known_ops_v1';
     const API_TIMEOUT_MS       = 15000;
     const DEFAULT_SCRIPT_URL   = 'https://script.google.com/macros/s/AKfycby1Vd4UUtXuPePxmY0qUzkxmkYQ826il_TO4HrnUPfNcSYmV4-tx2AoB4KlUz0IyTU87A/exec';
 
@@ -727,6 +778,7 @@
     let isBankAccountsVisible = false;
     let banksLoadedForSession = false;
     let sessionRole = 'client'; // 'client' | 'operator' | 'admin'
+    let sessionOperatorUsername = '';
     let sessionOperatorName = settings.operatorName || 'Operador Taller';
     let activeSessionHash = '';
     let inactivityTimer = null;
@@ -806,6 +858,17 @@
       }));
     }
 
+    function getKnownOperators() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY_KNOWN_OPS) || '[]'); } catch (e) { return []; }
+    }
+    function saveKnownOperator(username, name) {
+      const u = String(username || '').trim().toLowerCase();
+      if (!u) return;
+      const list = getKnownOperators().filter(x => x.username !== u);
+      list.unshift({ username: u, name: String(name || u).trim() });
+      localStorage.setItem(STORAGE_KEY_KNOWN_OPS, JSON.stringify(list.slice(0, 15)));
+    }
+
     async function pullFromCloudAppsScript(notify = false) {
       const badge = byId('cloudSyncBadge');
       try {
@@ -821,7 +884,6 @@
             if (data.settings.sectionTitles && typeof data.settings.sectionTitles === 'object') settings.sectionTitles = { ...DEFAULT_SECTION_TITLES, ...data.settings.sectionTitles };
             if (typeof data.settings.operatorName === 'string' && data.settings.operatorName.trim()) {
               settings.operatorName = data.settings.operatorName.trim();
-              sessionOperatorName = settings.operatorName;
             }
             saveLocalSettings();
             refreshAllViews();
@@ -1182,27 +1244,15 @@
     }
 
     // =========================================================================
-    // ACCESO POR ROL (CLIENT / OPERATOR / ADMIN)
+    // ACCESO POR ROL (CLIENT / OPERATOR / ADMIN) + MULTI-OPERADOR
     // =========================================================================
     function populateOperatorLoginDropdown() {
       const sel = byId('operatorPresetSelect');
       if (!sel) return;
-      const names = Array.from(new Set([
-        settings.operatorName,
-        'Operador Taller',
-        'Corte / Confección',
-        'Bordado / Empaque'
-      ].map(s => String(s || '').trim()).filter(Boolean)));
-
-      sel.innerHTML = `<option value="">Seleccionar operador...</option>` +
-        names.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
-
-      if (settings.operatorName && names.includes(settings.operatorName)) {
-        sel.value = settings.operatorName;
-        byId('operatorCustomNameInput').value = '';
-      } else {
-        byId('operatorCustomNameInput').value = settings.operatorName || '';
-      }
+      const known = getKnownOperators();
+      sel.innerHTML = `<option value="">Operadores recientes en este equipo...</option>` +
+        known.map(op => `<option value="${escapeHtml(op.username)}">${escapeHtml(op.name)} (${escapeHtml(op.username)})</option>`).join('');
+      byId('operatorUsernameInput').value = sessionOperatorUsername || (known[0] ? known[0].username : '');
     }
 
     function onLoginRoleSelectChange() {
@@ -1211,8 +1261,8 @@
     }
 
     function onOperatorPresetChange() {
-      const preset = byId('operatorPresetSelect')?.value || '';
-      if (preset) byId('operatorCustomNameInput').value = preset;
+      const u = byId('operatorPresetSelect')?.value || '';
+      if (u) byId('operatorUsernameInput').value = u;
     }
 
     function handleAdminButtonClick() {
@@ -1231,50 +1281,77 @@
     async function submitAdminLogin() {
       const pass = byId('adminLoginPasswordInput').value;
       if (!pass) return;
+      const selectedRole = byId('adminLoginRoleSelect')?.value || 'operator';
+      const username = selectedRole === 'operator' ? (byId('operatorUsernameInput')?.value || '').trim().toLowerCase() : 'admin';
+
       const btn = byId('btnSubmitAdminLogin');
       btn.disabled = true; btn.textContent = 'Verificando...';
       try {
         const hash = await sha256Hex(pass);
-        const data = await apiPost({ action: 'verify_login', passwordHash: hash });
+        const data = await apiPost({ action: 'verify_login', username, passwordHash: hash });
         if (!data || !data.ok || (data.role !== 'operator' && data.role !== 'admin')) {
-          byId('adminLoginError').textContent = (data && data.error) || 'Contraseña incorrecta.';
+          byId('adminLoginError').textContent = (data && data.error) || 'Usuario o contraseña incorrecta.';
           byId('adminLoginError').classList.remove('hidden');
           return;
         }
-
-        const selectedRole = byId('adminLoginRoleSelect')?.value || 'operator';
         if (data.role !== selectedRole) {
           byId('adminLoginError').textContent = `Esa contraseña corresponde a ${data.role === 'admin' ? 'Administrador' : 'Operador (OT)'}. Cambia el perfil en el desplegable.`;
           byId('adminLoginError').classList.remove('hidden');
           return;
         }
 
-        const chosenOperator = (
-          byId('operatorCustomNameInput')?.value ||
-          byId('operatorPresetSelect')?.value ||
-          data.operatorName ||
-          settings.operatorName ||
-          'Operador Taller'
-        ).trim();
-
         sessionRole = data.role;
         activeSessionHash = hash;
-        sessionOperatorName = sessionRole === 'admin' ? 'Administrador' : chosenOperator;
-        if (sessionRole === 'operator') {
-          settings.operatorName = sessionOperatorName;
-          saveLocalSettings();
+        sessionOperatorUsername = data.username || username || '';
+        sessionOperatorName = sessionRole === 'admin' ? 'Administrador' : (data.operatorName || settings.operatorName || 'Operador Taller');
+        if (sessionRole === 'operator' && sessionOperatorUsername) {
+          saveKnownOperator(sessionOperatorUsername, sessionOperatorName);
         }
+
         closeAdminModal();
         if (sessionRole === 'admin') await fetchProtectedBanksFromCloud().catch(() => {});
         updateRoleUIState();
         openStaffWorkspace('ot');
         resetAdminInactivityTimer();
         await loadCloudOrdersForOT(false);
-        showToast(sessionRole === 'admin' ? '🔓 Sesión Administrador activa.' : `📋 Sesión Operador (${sessionOperatorName}) activa.`);
+
+        if (sessionRole === 'operator' && data.mustChangePassword) {
+          byId('forceNewPass').value = '';
+          byId('forceConfirmPass').value = '';
+          byId('forcePassError').classList.add('hidden');
+          byId('forceChangePassModal').classList.remove('hidden');
+        } else {
+          showToast(sessionRole === 'admin' ? '🔓 Sesión Administrador activa.' : `📋 Sesión Operador (${sessionOperatorName}) activa.`);
+        }
       } catch (e) {
         byId('adminLoginError').textContent = e.message;
         byId('adminLoginError').classList.remove('hidden');
       } finally { btn.disabled = false; btn.textContent = 'Ingresar'; }
+    }
+
+    async function submitForcedPasswordChange() {
+      const next = byId('forceNewPass').value;
+      const conf = byId('forceConfirmPass').value;
+      if (next.length < 4 || next !== conf) {
+        byId('forcePassError').textContent = 'La nueva clave debe tener al menos 4 caracteres y coincidir.';
+        byId('forcePassError').classList.remove('hidden');
+        return;
+      }
+      const newHash = await sha256Hex(next);
+      const data = await apiPost({
+        action: 'operator_change_password',
+        username: sessionOperatorUsername,
+        currentHash: activeSessionHash,
+        newHash
+      });
+      if (!data || !data.ok) {
+        byId('forcePassError').textContent = (data && data.error) || 'No se pudo actualizar.';
+        byId('forcePassError').classList.remove('hidden');
+        return;
+      }
+      activeSessionHash = newHash;
+      byId('forceChangePassModal').classList.add('hidden');
+      showToast('✅ Contraseña actualizada. Ya puedes operar.');
     }
 
     function logoutStaff(byTimeout = false) {
@@ -1294,33 +1371,28 @@
       const tabAdmin = byId('tabBtnAdmin');
       const timer = byId('adminSessionTimer');
       const subTabCfg = byId('adminSubTabConfig');
+      const opCard = byId('operatorSelfPassCard');
 
       if (sessionRole === 'client') {
         btn.className = 'px-3.5 py-2 rounded-xl text-xs font-bold border transition flex items-center gap-1.5 bg-slate-900 text-white hover:bg-slate-800 border-slate-900';
         byId('adminBtnIcon').textContent = '🔒';
         byId('adminBtnText').textContent = 'Acceso Staff';
-        tabOT.classList.add('hidden');
-        tabAdmin.classList.add('hidden');
-        timer.classList.add('hidden');
-        byId('viewAdmin').classList.add('hidden');
+        tabOT.classList.add('hidden'); tabAdmin.classList.add('hidden'); timer.classList.add('hidden'); byId('viewAdmin').classList.add('hidden');
+        if (opCard) opCard.classList.add('hidden');
       } else if (sessionRole === 'operator') {
         btn.className = 'px-3.5 py-2 rounded-xl text-xs font-bold border transition flex items-center gap-1.5 bg-red-600 text-white hover:bg-red-700 border-red-600';
         byId('adminBtnIcon').textContent = '🔓';
         byId('adminBtnText').textContent = 'Salir (Operador)';
-        tabOT.classList.remove('hidden');
-        tabAdmin.classList.add('hidden');
-        subTabCfg.classList.add('hidden');
-        timer.classList.remove('hidden');
-        byId('roleBadgeText').textContent = `Perfil: Operador OT (${sessionOperatorName || 'Operador'})`;
+        tabOT.classList.remove('hidden'); tabAdmin.classList.add('hidden'); subTabCfg.classList.add('hidden'); timer.classList.remove('hidden');
+        byId('roleBadgeText').textContent = `Perfil: Operador OT (${sessionOperatorName}${sessionOperatorUsername ? ' · ' + sessionOperatorUsername : ''})`;
+        if (opCard) opCard.classList.toggle('hidden', !sessionOperatorUsername);
       } else {
         btn.className = 'px-3.5 py-2 rounded-xl text-xs font-bold border transition flex items-center gap-1.5 bg-red-600 text-white hover:bg-red-700 border-red-600';
         byId('adminBtnIcon').textContent = '🔓';
         byId('adminBtnText').textContent = 'Salir (Admin)';
-        tabOT.classList.remove('hidden');
-        tabAdmin.classList.remove('hidden');
-        subTabCfg.classList.remove('hidden');
-        timer.classList.remove('hidden');
+        tabOT.classList.remove('hidden'); tabAdmin.classList.remove('hidden'); subTabCfg.classList.remove('hidden'); timer.classList.remove('hidden');
         byId('roleBadgeText').textContent = 'Perfil: Administrador';
+        if (opCard) opCard.classList.add('hidden');
         renderAdminSectionsEditor(); renderAdminProducts(); renderAdminExtras(); renderAdminBanks();
       }
     }
@@ -1343,7 +1415,10 @@
       byId('adminPanelOT').classList.toggle('hidden', subTab !== 'ot');
       byId('adminPanelConfig').classList.toggle('hidden', subTab !== 'config');
       if (subTab === 'ot') { populateOTFilterOptions(); renderWorkOrder(); }
-      if (subTab === 'config' && sessionRole === 'admin') loadAuditLogCloud(false);
+      if (subTab === 'config' && sessionRole === 'admin') {
+        loadOperatorsCloud(false);
+        loadAuditLogCloud(false);
+      }
     }
 
     function populateOTFilterOptions() {
@@ -1358,7 +1433,7 @@
     async function loadCloudOrdersForOT(notify = false) {
       if (!isStaffRole()) return;
       try {
-        const data = await apiPost({ action: 'get_all_orders', passwordHash: activeSessionHash });
+        const data = await apiPost({ action: 'get_all_orders', username: sessionOperatorUsername, passwordHash: activeSessionHash });
         if (data && data.ok && Array.isArray(data.orders)) {
           cloudOrdersCache = data.orders;
           populateOTFilterOptions();
@@ -1370,7 +1445,7 @@
 
     async function changeOrderStatusCloud(folio, newStatus) {
       if (!isStaffRole()) return showToast('⛔ Sin permiso.');
-      const data = await apiPost({ action: 'update_order_status', passwordHash: activeSessionHash, folio, status: newStatus });
+      const data = await apiPost({ action: 'update_order_status', username: sessionOperatorUsername, passwordHash: activeSessionHash, folio, status: newStatus });
       if (data && data.ok) {
         const item = cloudOrdersCache.find(x => x.folio === folio);
         if (item) item.status = newStatus;
@@ -1378,6 +1453,82 @@
         if (sessionRole === 'admin') loadAuditLogCloud(false);
         showToast(`✅ ${folio} actualizado.`);
       }
+    }
+
+    // =========================================================================
+    // GESTIÓN DE OPERADORES Y CLAVES
+    // =========================================================================
+    async function loadOperatorsCloud(notify = false) {
+      if (sessionRole !== 'admin') return;
+      const tbody = byId('operatorsTableBody');
+      if (tbody) tbody.innerHTML = `<tr><td colspan="4" class="p-4 text-center text-slate-400">Cargando operadores...</td></tr>`;
+      try {
+        const data = await apiPost({ action: 'admin_list_operators', passwordHash: activeSessionHash });
+        if (!data || !data.ok) return;
+        const ops = data.operators || [];
+        ops.forEach(op => saveKnownOperator(op.username, op.name));
+        tbody.innerHTML = !ops.length
+          ? `<tr><td colspan="4" class="p-4 text-center text-slate-400">Aún no hay operadores registrados.</td></tr>`
+          : ops.map(op => `
+            <tr>
+              <td class="p-3 font-mono font-bold">${escapeHtml(op.username)}</td>
+              <td class="p-3 font-semibold">${escapeHtml(op.name)}</td>
+              <td class="p-3">${op.mustChangePassword ? '<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-bold">Debe cambiar</span>' : '<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 font-bold">Activa</span>'}</td>
+              <td class="p-3 text-right"><button type="button" onclick="adminResetOperatorPass('${escapeHtml(op.username)}')" class="px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold">Resetear</button></td>
+            </tr>
+          `).join('');
+        if (notify) showToast('✅ Lista de operadores actualizada.');
+      } catch (e) { if (notify) showToast('❌ ' + e.message); }
+    }
+
+    async function adminCreateOperatorCloud() {
+      if (sessionRole !== 'admin') return;
+      const username = (byId('newOpUsername')?.value || '').trim().toLowerCase();
+      const name = (byId('newOpName')?.value || '').trim();
+      const pass = byId('newOpInitialPass')?.value || '';
+      if (!username || !name || pass.length < 4) return showToast('⚠️ Completa usuario, nombre y clave inicial (mín. 4).');
+      const initialHash = await sha256Hex(pass);
+      const data = await apiPost({ action: 'admin_create_operator', passwordHash: activeSessionHash, username, name, initialHash });
+      if (!data || !data.ok) return showToast('❌ ' + ((data && data.error) || 'Error'));
+      saveKnownOperator(username, name);
+      byId('newOpUsername').value = byId('newOpName').value = byId('newOpInitialPass').value = '';
+      await loadOperatorsCloud(false);
+      showToast(`✅ Operador ${name} creado (deberá cambiar su clave al entrar).`);
+    }
+
+    async function adminResetOperatorPass(username) {
+      if (sessionRole !== 'admin') return;
+      const tempPass = prompt(`Nueva contraseña temporal para ${username} (deberá cambiarla al entrar):`);
+      if (!tempPass || tempPass.length < 4) return;
+      const newHash = await sha256Hex(tempPass);
+      const data = await apiPost({ action: 'admin_reset_operator_password', passwordHash: activeSessionHash, username, newHash });
+      if (!data || !data.ok) return showToast('❌ ' + ((data && data.error) || 'Error'));
+      await loadOperatorsCloud(false);
+      showToast(`✅ Contraseña de ${username} reseteada.`);
+    }
+
+    async function changeOwnPasswordCloud(prefix) {
+      const cur = byId(prefix + 'CurrentPass')?.value || '';
+      const next = byId(prefix + 'NewPass')?.value || '';
+      const conf = byId(prefix + 'ConfirmPass')?.value || '';
+      if (!cur || next.length < 4 || next !== conf) return showToast('⚠️ Verifica clave actual y confirmación.');
+      const currentHash = await sha256Hex(cur);
+      const newHash = await sha256Hex(next);
+
+      if (sessionRole === 'admin') {
+        const data = await apiPost({ action: 'change_password', currentHash, newHash, targetRole: 'admin' });
+        if (!data || !data.ok) return showToast('❌ ' + ((data && data.error) || 'Error'));
+        activeSessionHash = newHash;
+      } else if (sessionRole === 'operator' && sessionOperatorUsername) {
+        const data = await apiPost({ action: 'operator_change_password', username: sessionOperatorUsername, currentHash, newHash });
+        if (!data || !data.ok) return showToast('❌ ' + ((data && data.error) || 'Error'));
+        activeSessionHash = newHash;
+      } else {
+        return showToast('⚠️ Sesión sin usuario individual para cambio directo.');
+      }
+
+      byId(prefix + 'CurrentPass').value = byId(prefix + 'NewPass').value = byId(prefix + 'ConfirmPass').value = '';
+      showToast('✅ Contraseña actualizada.');
     }
 
     async function loadAuditLogCloud(notify = false) {
@@ -1506,28 +1657,8 @@
       pullFromCloudAppsScript(true);
     }
 
-    async function changeAdminPasswordCloud() {
-      if (sessionRole !== 'admin') return showToast('⛔ Solo Administrador.');
-      const targetRole = byId('adminTargetRole').value;
-      const opName = (byId('adminOperatorName')?.value || settings.operatorName || '').trim();
-      const curr = byId('adminCurrentPass').value, next = byId('adminNewPass').value, conf = byId('adminConfirmPass').value;
-      if (!curr || next.length < 4 || next !== conf) return showToast('⚠️ Revisa las contraseñas.');
-      const currentHash = await sha256Hex(curr), newHash = await sha256Hex(next);
-      const data = await apiPost({ action: 'change_password', currentHash, newHash, targetRole, operatorName: opName });
-      if (!data.ok) return showToast('❌ ' + data.error);
-      if (targetRole === 'admin') activeSessionHash = newHash;
-      if (targetRole === 'operator' && opName) {
-        settings.operatorName = opName;
-        sessionOperatorName = opName;
-        saveLocalSettings();
-      }
-      byId('adminCurrentPass').value = byId('adminNewPass').value = byId('adminConfirmPass').value = '';
-      showToast(`✅ Clave${targetRole === 'operator' ? ' y nombre' : ''} de ${targetRole} actualizada en la nube.`);
-    }
-
     async function pushSettingsToCloud() {
       if (sessionRole !== 'admin') return showToast('⛔ Solo Administrador.');
-      settings.operatorName = (byId('adminOperatorName')?.value || settings.operatorName || '').trim();
       saveLocalSettings(); refreshAllViews();
       const data = await apiPost({ action: 'save_global_settings', passwordHash: activeSessionHash, settings });
       if (!data.ok) return showToast('❌ ' + data.error);
@@ -1537,7 +1668,6 @@
 
     function renderAdminSectionsEditor() {
       const t = settings.sectionTitles || DEFAULT_SECTION_TITLES;
-      if (byId('adminOperatorName')) byId('adminOperatorName').value = settings.operatorName || '';
       byId('editTitleSec1').value = t.sec1; byId('editSeasonTag').value = t.seasonTag; byId('editTitleSec2').value = t.sec2; byId('editTitleSec3').value = t.sec3; byId('editTitleSec4').value = t.sec4;
       byId('adminSchoolsList').innerHTML = settings.schools.map((s, idx) => `<div class="flex items-center gap-2 p-2 rounded-xl border bg-slate-50"><input type="text" value="${escapeHtml(s)}" onchange="settings.schools[${idx}]=this.value.trim(); saveLocalSettings(); renderDynamicSections();" class="flex-1 rounded border px-2 py-1 text-xs bg-white" /><button type="button" onclick="settings.schools.splice(${idx},1); saveLocalSettings(); refreshAllViews();" class="text-red-600 font-bold text-xs px-1.5">✕</button></div>`).join('');
       byId('adminDeliveryList').innerHTML = settings.deliveryWindows.map((w, idx) => `<div class="flex items-center gap-2 p-2 rounded-xl border bg-slate-50"><input type="text" value="${escapeHtml(w)}" onchange="settings.deliveryWindows[${idx}]=this.value.trim(); saveLocalSettings(); renderDynamicSections();" class="flex-1 rounded border px-2 py-1 text-xs bg-white" /><button type="button" onclick="settings.deliveryWindows.splice(${idx},1); saveLocalSettings(); refreshAllViews();" class="text-red-600 font-bold text-xs px-1.5">✕</button></div>`).join('');
