@@ -614,11 +614,31 @@
         <h3 class="text-base font-extrabold text-slate-900">🔐 Acceso Staff (Operador / Admin)</h3>
         <button type="button" onclick="closeAdminModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold">&times;</button>
       </div>
-      <p class="text-xs text-slate-500">Ingresa tu clave de <strong>Operador (OT)</strong> o <strong>Administrador</strong>. El perfil se asigna en el servidor.</p>
-      <div>
-        <input id="adminLoginPasswordInput" type="password" onkeydown="if(event.key==='Enter') submitAdminLogin()" placeholder="Contraseña" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-amber-500 outline-none" />
-        <p id="adminLoginError" class="hidden text-xs font-bold text-red-600 mt-1.5"></p>
+      <p class="text-xs text-slate-500">Selecciona tu perfil y, si eres operador, indica tu nombre para la bitácora.</p>
+
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Perfil de Acceso</label>
+          <select id="adminLoginRoleSelect" onchange="onLoginRoleSelectChange()" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm bg-white font-semibold focus:ring-2 focus:ring-amber-500 outline-none">
+            <option value="operator">Operador (OT)</option>
+            <option value="admin">Administrador</option>
+          </select>
+        </div>
+
+        <div id="operatorNameLoginBox" class="space-y-2">
+          <label class="block text-xs font-bold text-slate-700 mb-1">Operador</label>
+          <select id="operatorPresetSelect" onchange="onOperatorPresetChange()" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm bg-white focus:ring-2 focus:ring-amber-500 outline-none">
+            <option value="">Seleccionar operador...</option>
+          </select>
+          <input id="operatorCustomNameInput" type="text" placeholder="O escribe tu nombre (ej. Juan Pérez)" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:ring-2 focus:ring-amber-500 outline-none" />
+        </div>
+
+        <div>
+          <input id="adminLoginPasswordInput" type="password" onkeydown="if(event.key==='Enter') submitAdminLogin()" placeholder="Contraseña" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-amber-500 outline-none" />
+          <p id="adminLoginError" class="hidden text-xs font-bold text-red-600 mt-1.5"></p>
+        </div>
       </div>
+
       <div class="flex justify-end gap-2">
         <button type="button" onclick="closeAdminModal()" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100">Cancelar</button>
         <button id="btnSubmitAdminLogin" type="button" onclick="submitAdminLogin()" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-slate-900 hover:bg-slate-800 text-white">Ingresar</button>
@@ -1164,10 +1184,44 @@
     // =========================================================================
     // ACCESO POR ROL (CLIENT / OPERATOR / ADMIN)
     // =========================================================================
+    function populateOperatorLoginDropdown() {
+      const sel = byId('operatorPresetSelect');
+      if (!sel) return;
+      const names = Array.from(new Set([
+        settings.operatorName,
+        'Operador Taller',
+        'Corte / Confección',
+        'Bordado / Empaque'
+      ].map(s => String(s || '').trim()).filter(Boolean)));
+
+      sel.innerHTML = `<option value="">Seleccionar operador...</option>` +
+        names.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
+
+      if (settings.operatorName && names.includes(settings.operatorName)) {
+        sel.value = settings.operatorName;
+        byId('operatorCustomNameInput').value = '';
+      } else {
+        byId('operatorCustomNameInput').value = settings.operatorName || '';
+      }
+    }
+
+    function onLoginRoleSelectChange() {
+      const roleVal = byId('adminLoginRoleSelect')?.value || 'operator';
+      byId('operatorNameLoginBox')?.classList.toggle('hidden', roleVal !== 'operator');
+    }
+
+    function onOperatorPresetChange() {
+      const preset = byId('operatorPresetSelect')?.value || '';
+      if (preset) byId('operatorCustomNameInput').value = preset;
+    }
+
     function handleAdminButtonClick() {
       if (isStaffRole()) { logoutStaff(false); return; }
       byId('adminLoginError').classList.add('hidden');
       byId('adminLoginPasswordInput').value = '';
+      byId('adminLoginRoleSelect').value = 'operator';
+      populateOperatorLoginDropdown();
+      onLoginRoleSelectChange();
       byId('adminLoginModal').classList.remove('hidden');
       setTimeout(() => byId('adminLoginPasswordInput').focus(), 50);
     }
@@ -1187,11 +1241,29 @@
           byId('adminLoginError').classList.remove('hidden');
           return;
         }
+
+        const selectedRole = byId('adminLoginRoleSelect')?.value || 'operator';
+        if (data.role !== selectedRole) {
+          byId('adminLoginError').textContent = `Esa contraseña corresponde a ${data.role === 'admin' ? 'Administrador' : 'Operador (OT)'}. Cambia el perfil en el desplegable.`;
+          byId('adminLoginError').classList.remove('hidden');
+          return;
+        }
+
+        const chosenOperator = (
+          byId('operatorCustomNameInput')?.value ||
+          byId('operatorPresetSelect')?.value ||
+          data.operatorName ||
+          settings.operatorName ||
+          'Operador Taller'
+        ).trim();
+
         sessionRole = data.role;
         activeSessionHash = hash;
-        sessionOperatorName = (data.operatorName || settings.operatorName || 'Operador Taller').trim();
-        settings.operatorName = sessionOperatorName;
-        saveLocalSettings();
+        sessionOperatorName = sessionRole === 'admin' ? 'Administrador' : chosenOperator;
+        if (sessionRole === 'operator') {
+          settings.operatorName = sessionOperatorName;
+          saveLocalSettings();
+        }
         closeAdminModal();
         if (sessionRole === 'admin') await fetchProtectedBanksFromCloud().catch(() => {});
         updateRoleUIState();
