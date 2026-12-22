@@ -573,6 +573,36 @@
           </div>
           <div id="adminBanksEditor" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
         </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-base font-extrabold text-slate-900">📜 Bitácora de Operadores (Auditoría OT)</h3>
+              <p class="text-xs text-slate-500">Registro automático de quién cambió el estado de cada pedido en la nube.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <input id="auditFilterInput" type="text" oninput="renderAuditLogTable()" placeholder="Filtrar por folio u operador..." class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs" />
+              <button type="button" onclick="loadAuditLogCloud(true)" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold">🔄 Actualizar Bitácora</button>
+            </div>
+          </div>
+          <div class="overflow-x-auto border border-slate-200 rounded-xl">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-slate-50 text-slate-600 font-extrabold uppercase border-b border-slate-200">
+                  <th class="p-3">Fecha y Hora</th>
+                  <th class="p-3">Folio</th>
+                  <th class="p-3">Estado Anterior</th>
+                  <th class="p-3">Estado Nuevo</th>
+                  <th class="p-3">Rol</th>
+                  <th class="p-3">Operador / Responsable</th>
+                </tr>
+              </thead>
+              <tbody id="auditLogBody" class="divide-y divide-slate-100">
+                <tr><td colspan="6" class="p-5 text-center text-slate-400">Sin registros cargados aún.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
     </section>
   </main>
@@ -600,7 +630,7 @@
 
   <script>
     const WHATSAPP_TALLER = '56989510679';
-    const STORAGE_KEY_SETTINGS = 'textiles_rosita_settings_v14';
+    const STORAGE_KEY_SETTINGS = 'textiles_rosita_settings_v15';
     const STORAGE_KEY_ORDERS   = 'textiles_rosita_orders_v8';
     const STORAGE_KEY_SEQ      = 'textiles_rosita_seq_v8';
     const STORAGE_KEY_SCRIPT   = 'textiles_rosita_apps_script_url_v8';
@@ -681,6 +711,7 @@
     let activeSessionHash = '';
     let inactivityTimer = null;
     let cloudOrdersCache = [];
+    let auditLogCache = [];
 
     function isStaffRole() { return sessionRole === 'operator' || sessionRole === 'admin'; }
 
@@ -1178,6 +1209,7 @@
       sessionRole = 'client';
       activeSessionHash = '';
       cloudOrdersCache = [];
+      auditLogCache = [];
       if (inactivityTimer) clearTimeout(inactivityTimer);
       updateRoleUIState();
       switchMainTab('cotizador');
@@ -1239,6 +1271,7 @@
       byId('adminPanelOT').classList.toggle('hidden', subTab !== 'ot');
       byId('adminPanelConfig').classList.toggle('hidden', subTab !== 'config');
       if (subTab === 'ot') { populateOTFilterOptions(); renderWorkOrder(); }
+      if (subTab === 'config' && sessionRole === 'admin') loadAuditLogCloud(false);
     }
 
     function populateOTFilterOptions() {
@@ -1270,8 +1303,50 @@
         const item = cloudOrdersCache.find(x => x.folio === folio);
         if (item) item.status = newStatus;
         renderWorkOrder();
+        if (sessionRole === 'admin') loadAuditLogCloud(false);
         showToast(`✅ ${folio} actualizado.`);
       }
+    }
+
+    async function loadAuditLogCloud(notify = false) {
+      if (sessionRole !== 'admin') return;
+      const tbody = byId('auditLogBody');
+      if (tbody) tbody.innerHTML = `<tr><td colspan="6" class="p-5 text-center text-slate-400">Cargando bitácora...</td></tr>`;
+      try {
+        const data = await apiPost({ action: 'get_audit_log', passwordHash: activeSessionHash });
+        if (data && data.ok && Array.isArray(data.logs)) {
+          auditLogCache = data.logs;
+          renderAuditLogTable();
+          if (notify) showToast(`✅ Bitácora actualizada (${auditLogCache.length} registros).`);
+        } else if (tbody) {
+          tbody.innerHTML = `<tr><td colspan="6" class="p-5 text-center text-red-600">${escapeHtml((data && data.error) || 'No se pudo cargar.')}</td></tr>`;
+        }
+      } catch (e) {
+        if (tbody) tbody.innerHTML = `<tr><td colspan="6" class="p-5 text-center text-red-600">${escapeHtml(e.message)}</td></tr>`;
+      }
+    }
+
+    function renderAuditLogTable() {
+      const tbody = byId('auditLogBody');
+      if (!tbody) return;
+      const q = (byId('auditFilterInput')?.value || '').trim().toLowerCase();
+      const rows = auditLogCache.filter(r =>
+        !q || `${r.folio} ${r.actor} ${r.role} ${r.newStatus}`.toLowerCase().includes(q)
+      );
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="p-5 text-center text-slate-400">No hay movimientos que coincidan.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = rows.map(r => `
+        <tr>
+          <td class="p-3 text-slate-500 whitespace-nowrap">${escapeHtml(r.date)}</td>
+          <td class="p-3 font-extrabold text-amber-800">${escapeHtml(r.folio)}</td>
+          <td class="p-3 text-slate-600">${escapeHtml(r.prevStatus || '—')}</td>
+          <td class="p-3 font-bold text-emerald-800">${escapeHtml(r.newStatus)}</td>
+          <td class="p-3 uppercase text-[11px] font-bold">${escapeHtml(r.role)}</td>
+          <td class="p-3 font-semibold text-slate-900">${escapeHtml(r.actor)}</td>
+        </tr>
+      `).join('');
     }
 
     function normalizeSizeKey(rawSize) {
